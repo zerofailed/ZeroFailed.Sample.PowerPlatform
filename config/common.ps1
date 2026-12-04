@@ -8,4 +8,5 @@
     RequiredConfiguration = @()
 
     azureTenantId = $env:ZF_SAMPLE_AZURE_TENANT_ID
+    azureSubscriptionId = $env:ZF_SAMPLE_AZURE_SUBSCRIPTION_ID
 }

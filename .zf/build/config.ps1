@@ -16,6 +16,9 @@ if ($env:ZF_SAMPLE_LOCAL_EXTENSIONS_PATH) {
     )
     # A local extension is a working copy, so don't record it in the lock file
     $zerofailedExtensionsLockMode = "Off"
+    if ($env:ZF_EXTENSIONS_LOCK_MODE) {
+        Write-Warning "ZF_EXTENSIONS_LOCK_MODE is set to '$env:ZF_EXTENSIONS_LOCK_MODE', which overrides the lock mode 'Off' for local extensions. Don't commit a lock file that records local extensions."
+    }
 }
 else {
     $zerofailedExtensions = @(

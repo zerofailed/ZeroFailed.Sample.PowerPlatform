@@ -9,3 +9,6 @@
 # ZeroFailed build outputs
 _packages/
 .zf/*/extensions/
+
+# Diff explanations from the code-review-tools plugin
+.explanations/

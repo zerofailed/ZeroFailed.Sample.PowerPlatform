@@ -17,6 +17,9 @@ if ($env:ZF_SAMPLE_LOCAL_EXTENSIONS_PATH) {
     )
     # A local extension is a working copy, so don't record it in the lock file
     $zerofailedExtensionsLockMode = "Off"
+    if ($env:ZF_EXTENSIONS_LOCK_MODE) {
+        Write-Warning "ZF_EXTENSIONS_LOCK_MODE is set to '$env:ZF_EXTENSIONS_LOCK_MODE', which overrides the lock mode 'Off' for local extensions. Don't commit a lock file that records local extensions."
+    }
 }
 else {
     $zerofailedExtensions = @(
@@ -38,13 +41,14 @@ else {
 # Customise the deployment process
 task . FullDeployment
 
-# Until the sample has a tenant to deploy to, its environment config has no tenant ID. Without one,
-# skip signing in to Azure, so that the deployment process can still run offline.
-task skipConnectAzureWhenNoTenant -After readConfiguration {
-    if (!$DeploymentConfig.azureTenantId) {
-        Write-Warning "The environment '$EnvironmentName' has no 'azureTenantId', so the deployment won't sign in to Azure."
-        $script:SkipConnectAzure = $true
-    }
+# Until the sample has a tenant to deploy to, it has no tenant or subscription ID. Without both, skip
+# signing in to Azure, so that the deployment process can still run offline. This is set when the
+# configuration loads, rather than in a task, so that it also applies when 'connectAzure' runs on its own.
+# It reads only the two environment variables, which 'config/common.ps1' uses. If an environment's own
+# config file sets the IDs, change this check too.
+if (!$env:ZF_SAMPLE_AZURE_TENANT_ID -or !$env:ZF_SAMPLE_AZURE_SUBSCRIPTION_ID) {
+    Write-Warning "ZF_SAMPLE_AZURE_TENANT_ID or ZF_SAMPLE_AZURE_SUBSCRIPTION_ID isn't set, so the deployment won't sign in to Azure."
+    $SkipConnectAzure = $true
 }
 
 #
