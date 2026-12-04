@@ -10,15 +10,17 @@
     Set the ZF_SAMPLE_LOCAL_EXTENSIONS_PATH environment variable to the folder that holds local
     clones of the ZeroFailed Power Platform extensions, to use them in place of the published versions.
 .EXAMPLE
-    PS:> ./deploy.ps1 -EnvironmentName test -PowerPlatformWhatIf
-    Reports the changes that a deployment to the 'test' environment would make, without making them.
+    PS:> ./deploy.ps1 -EnvironmentName test
+    Runs the deployment process for the 'test' environment.
 .PARAMETER Tasks
     Optionally override the default task executed as the entry-point of the deployment.
 .PARAMETER EnvironmentName
     The environment to deploy to. Its settings are read from 'config/common.ps1' and 'config/<EnvironmentName>.ps1'.
+    The default is the value of the ZF_DEPLOY_ENVIRONMENT_NAME environment variable, or 'dev' when that isn't set.
 .PARAMETER PowerPlatformWhatIf
     Reports the changes that the deployment would make to the Power Platform environment, without making
-    them. (The parameter can't be called 'WhatIf', because InvokeBuild reserves that name.)
+    them. (The parameter can't be called 'WhatIf', because InvokeBuild reserves that name.) It has no effect
+    yet: the extension doesn't have any deployment tasks that read it.
 .PARAMETER ZfModulePath
     The path to import the ZeroFailed module from, instead of installing it. This is useful when testing a local
     copy of ZeroFailed.
@@ -44,7 +46,7 @@ param (
     [string[]] $Tasks = @("."),
 
     [Parameter()]
-    [string] $EnvironmentName = "dev",
+    [string] $EnvironmentName = ($env:ZF_DEPLOY_ENVIRONMENT_NAME ? $env:ZF_DEPLOY_ENVIRONMENT_NAME : "dev"),
 
     [Parameter()]
     [switch] $PowerPlatformWhatIf,
