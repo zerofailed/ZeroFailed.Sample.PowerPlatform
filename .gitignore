@@ -12,3 +12,6 @@ _packages/
 
 # Diff explanations from the code-review-tools plugin
 .explanations/
+
+# Staged copies of the solutions, which the build versions and packs
+_staging/

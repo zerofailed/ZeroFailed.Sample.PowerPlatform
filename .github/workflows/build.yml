@@ -1,0 +1,42 @@
+name: build
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+# The build versions and packs the solutions, and uploads them as an artifact. It needs no tenant and no
+# secrets. There is no trigger for tags and no 'forcePublish' input, so the build action runs the
+# 'FullBuild' task, which doesn't publish. A release workflow, added later, will deploy the artifact.
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Cancel a superseded pull request build, but build every commit on 'main'
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  checks: write  # enable test result annotations
+  contents: read
+  issues: read
+  packages: read  # install the ZeroFailed module from GitHub Packages
+  pull-requests: write  # enable test result annotations
+
+jobs:
+  build:
+    name: Run Build
+    runs-on: ubuntu-latest
+    outputs:
+      semver: ${{ steps.run_build.outputs.semver }}
+
+    steps:
+    - uses: endjin/Endjin.RecommendedPractices.GitHubActions/actions/run-build-process@main
+      id: run_build
+      with:
+        # The Power Platform CLI version in '.zf/build/config.ps1' needs .NET 10
+        netSdkVersion: '10.x'
+        token: ${{ secrets.GITHUB_TOKEN }}
+        buildArtifactName: packages
+        buildArtifactPath: _packages

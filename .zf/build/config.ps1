@@ -37,6 +37,18 @@ else {
 # Build process configuration
 #
 
+# The solutions to build. 'SourcePath' is the folder that 'pac solution init' created.
+$PowerPlatformSolutions = @(
+    @{
+        Name = "ZfSampleProducts"
+        SourcePath = "solutions/ZfSampleProducts"
+    }
+)
+
+# The Power Platform CLI version to install when 'pac' is missing, as it is on a new CI runner. Pinning it
+# means a new 'pac' release can't change the build. Version 2.16.1 needs .NET 10.
+$PacCliVersion = "2.16.1"
+
 # Customise the build process
 task . FullBuild
 
