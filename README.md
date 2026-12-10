@@ -37,7 +37,7 @@ The build process writes three files to `_packages/powerplatform/ZfSampleProduct
 
 When you don't give `-EnvironmentName`, `deploy.ps1` uses the `ZF_DEPLOY_ENVIRONMENT_NAME` environment variable, or `dev` when that isn't set.
 
-`deploy.ps1` also has a `-PowerPlatformWhatIf` switch, to report the changes that a deployment would make without making them. It has no effect yet, because the extension doesn't have any deployment tasks. It's called `-PowerPlatformWhatIf` rather than `-WhatIf`, because InvokeBuild reserves the name `WhatIf`.
+`deploy.ps1` also has a `-PowerPlatformWhatIf` switch, to report the changes that a deployment would make without making them. It lists those changes at the end of the run. The list is empty for now, because the extension has no tasks that change Power Platform yet. It's called `-PowerPlatformWhatIf` rather than `-WhatIf`, because InvokeBuild reserves the name `WhatIf`.
 
 ### Environment settings
 
