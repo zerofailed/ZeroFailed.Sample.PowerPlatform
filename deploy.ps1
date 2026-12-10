@@ -19,8 +19,9 @@
     The default is the value of the ZF_DEPLOY_ENVIRONMENT_NAME environment variable, or 'dev' when that isn't set.
 .PARAMETER PowerPlatformWhatIf
     Reports the changes that the deployment would make to the Power Platform environment, without making
-    them. (The parameter can't be called 'WhatIf', because InvokeBuild reserves that name.) It has no effect
-    yet: the extension doesn't have any deployment tasks that read it.
+    them, and lists them at the end of the run. (The parameter can't be called 'WhatIf', because InvokeBuild
+    reserves that name.) The ZF_DEPLOY_PP_WHAT_IF environment variable also turns it on. So far, the
+    extension has no tasks that change Power Platform, so the list is empty.
 .PARAMETER ZfModulePath
     The path to import the ZeroFailed module from, instead of installing it. This is useful when testing a local
     copy of ZeroFailed.
