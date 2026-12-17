@@ -24,7 +24,7 @@
         "repository": "https://github.com/zerofailed/ZeroFailed.Build.PowerPlatform"
       },
       "requested": "main",
-      "resolved": "d05646e20203898585247634182b76d9dd3dc66b",
+      "resolved": "05572658be5c3750421255b6a5af6c40bc970036",
       "contentHash": "sha256:1c64f1d3ed09a24b4a3fe9d1d3677d3aa9dcc765c749e95003c91158f2ecfbdf",
       "direct": true,
       "requiredBy": []
