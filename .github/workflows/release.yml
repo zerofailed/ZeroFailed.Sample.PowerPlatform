@@ -1,0 +1,48 @@
+name: release
+on:
+  workflow_run:
+    workflows:
+      - build
+    types:
+      - completed
+    branches:
+      - main
+
+# The release deploys the solutions that the 'build' workflow packed, first to the 'test' environment, and
+# then to 'production'. It runs after each successful build of 'main', from a push or a manual run, and
+# deploys the commit that was built, with that build's 'packages' artifact and configuration. Each job
+# skips the deployment when the commit is no longer the head of 'main', so a re-run, or an approval that
+# comes late, never deploys an older commit over a newer one.
+#
+# Each job runs in a GitHub environment of the same name, and signs in with that environment's variables.
+# Until an environment has its variables, its job skips the deployment, so the workflow passes before the
+# tenant exists. 'production' only deploys a build that 'test' deployed. 'docs/bootstrap.md' describes the
+# setup. 'deploy-environment.yml' runs one deployment at a time to each environment.
+
+permissions:
+  actions: read  # download the artifact from the build's run
+  contents: read
+  id-token: write  # request the OIDC token that signs in to Azure and Power Platform
+  packages: read  # install the ZeroFailed module from GitHub Packages
+
+jobs:
+  test:
+    # Only deploy a build of 'main' that succeeded, never a pull request's build
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: test
+      buildRunId: ${{ github.event.workflow_run.id }}
+      commit: ${{ github.event.workflow_run.head_sha }}
+
+  production:
+    needs: test
+    # A build goes to production only after it went to test
+    if: needs.test.outputs.deployed == 'true'
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: production
+      buildRunId: ${{ github.event.workflow_run.id }}
+      commit: ${{ github.event.workflow_run.head_sha }}

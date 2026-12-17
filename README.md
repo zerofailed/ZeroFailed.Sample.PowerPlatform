@@ -2,7 +2,7 @@
 
 A sample repository that shows a Power Platform build and deployment process, set up with the [ZeroFailed.Build.PowerPlatform](https://github.com/zerofailed/ZeroFailed.Build.PowerPlatform) and [ZeroFailed.Deploy.PowerPlatform](https://github.com/zerofailed/ZeroFailed.Deploy.PowerPlatform) extensions.
 
-> **Status:** early development. The build process versions and packs a placeholder solution, which has no tables or apps yet. The deployment extension doesn't have any tasks yet. The sample solution, pipelines and environment settings are added as the extensions gain features.
+> **Status:** early development. The build process versions and packs a placeholder solution, which has no tables or apps yet. The deployment process runs offline, because the sample has no tenant yet, and the `release` workflow skips its deployments until one is set up. The sample solution and the environment settings are added as the extensions gain features.
 
 ## Layout
 
@@ -13,8 +13,11 @@ A sample repository that shows a Power Platform build and deployment process, se
 | `.zf/build/` | Build configuration (`config.ps1`) and its extensions lock file |
 | `deploy.ps1` | Entry point for the deployment process |
 | `.zf/deploy/` | Deployment configuration (`config.ps1`) and its extensions lock file |
-| `config/` | Settings for each environment: `common.ps1` holds the shared settings, and `<environment>.ps1` overrides them for one environment |
+| `config/` | Settings for each environment: `common.ps1` holds the shared settings, and `<environment>.ps1` overrides them for one environment. The environments are `dev`, `test` and `production` |
 | `.github/workflows/build.yml` | The GitHub Actions workflow that runs the build process and uploads its output |
+| `.github/workflows/release.yml` | The GitHub Actions workflow that deploys a build of `main` to `test` and then `production` |
+| `.github/workflows/deploy-environment.yml` | The deployment to one environment, which `release.yml` calls |
+| `docs/bootstrap.md` | The one-time setup of a tenant, so that the `release` workflow can deploy |
 
 The build and deployment processes both define stages with the same names, such as `Init` and `Test`, so they can't be loaded in one InvokeBuild session. That's why each has its own entry point and its own `.zf` folder.
 
@@ -37,7 +40,7 @@ The build process writes three files to `_packages/powerplatform/ZfSampleProduct
 
 When you don't give `-EnvironmentName`, `deploy.ps1` uses the `ZF_DEPLOY_ENVIRONMENT_NAME` environment variable, or `dev` when that isn't set.
 
-`deploy.ps1` also has a `-PowerPlatformWhatIf` switch, to report the changes that a deployment would make without making them. It lists those changes at the end of the run. The list is empty for now, because the extension has no tasks that change Power Platform yet. It's called `-PowerPlatformWhatIf` rather than `-WhatIf`, because InvokeBuild reserves the name `WhatIf`.
+`deploy.ps1` also has a `-PowerPlatformWhatIf` switch, to report the changes that a deployment would make without making them. It lists those changes at the end of the run. It's called `-PowerPlatformWhatIf` rather than `-WhatIf`, because InvokeBuild reserves the name `WhatIf`.
 
 ### Environment settings
 
@@ -65,6 +68,8 @@ Local extensions are working copies, so the lock files aren't used or updated wh
 ## Continuous integration
 
 The `build` workflow runs the build process for each pull request and each push to `main`. It uploads the build output as an artifact named `packages`. It doesn't sign in to a tenant, and it doesn't publish anything.
+
+The `release` workflow deploys each successful build of `main`, from a push or a manual run. It deploys only when the build's commit is still the head of `main`. It deploys that build's `packages` artifact, with `deploy.ps1` and the configuration from the same commit, to `test` and then to `production`. Each deployment runs in the GitHub environment of the same name, and signs in with OpenID Connect, using that environment's variables. A deployment is skipped while its environment doesn't have the variables. To set up a tenant, the identity and the GitHub environments, see [docs/bootstrap.md](docs/bootstrap.md).
 
 The workflow installs the extensions at the versions in the lock file. To make it use newer versions, update the lock file.
 

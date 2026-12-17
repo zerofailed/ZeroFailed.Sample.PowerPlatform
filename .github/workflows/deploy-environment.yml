@@ -1,0 +1,142 @@
+name: deploy-environment
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: The GitHub environment, and the deployment environment in 'config/', to deploy to.
+        required: true
+        type: string
+      buildRunId:
+        description: The ID of the 'build' workflow run whose 'packages' artifact to deploy.
+        required: true
+        type: string
+      commit:
+        description: The commit that the build built. The deployment uses its configuration.
+        required: true
+        type: string
+    outputs:
+      deployed:
+        description: "'true' when the job deployed. Empty or 'false' when it skipped the deployment."
+        value: ${{ jobs.deploy.outputs.deployed }}
+
+# Deploys a build's solutions to one environment. 'release.yml' calls it for each environment.
+#
+# It signs in with OpenID Connect (OIDC), so there are no secrets. The GitHub environment holds the IDs as
+# variables: ZF_SAMPLE_AZURE_TENANT_ID, ZF_SAMPLE_AZURE_SUBSCRIPTION_ID and ZF_SAMPLE_AZURE_CLIENT_ID. When
+# none of them is set, the job skips the deployment, and when only some are, it fails. It also skips a
+# commit that is no longer the head of 'main'. The calling workflow must grant 'actions: read',
+# 'contents: read', 'id-token: write' and 'packages: read'.
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    # One deployment at a time to each environment, so that a production deployment that waits for approval
+    # doesn't hold up 'test'. While one runs or waits, GitHub keeps only the newest waiting deployment.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    outputs:
+      deployed: ${{ steps.latest.outputs.isLatest }}
+
+    steps:
+    # A job's 'if' can't read the environment's variables, because the job hasn't started, so a step checks them
+    - name: Check the environment's variables
+      id: check
+      env:
+        ZF_SAMPLE_AZURE_TENANT_ID: ${{ vars.ZF_SAMPLE_AZURE_TENANT_ID }}
+        ZF_SAMPLE_AZURE_SUBSCRIPTION_ID: ${{ vars.ZF_SAMPLE_AZURE_SUBSCRIPTION_ID }}
+        ZF_SAMPLE_AZURE_CLIENT_ID: ${{ vars.ZF_SAMPLE_AZURE_CLIENT_ID }}
+        ENVIRONMENT_NAME: ${{ inputs.environment }}
+      run: |
+        missing=""
+        for name in ZF_SAMPLE_AZURE_TENANT_ID ZF_SAMPLE_AZURE_SUBSCRIPTION_ID ZF_SAMPLE_AZURE_CLIENT_ID; do
+          if [ -z "${!name}" ]; then missing="$missing $name"; fi
+        done
+        if [ -z "$missing" ]; then
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+        elif [ "$missing" = " ZF_SAMPLE_AZURE_TENANT_ID ZF_SAMPLE_AZURE_SUBSCRIPTION_ID ZF_SAMPLE_AZURE_CLIENT_ID" ]; then
+          echo "::notice::The GitHub environment '$ENVIRONMENT_NAME' has none of the variables ZF_SAMPLE_AZURE_TENANT_ID, ZF_SAMPLE_AZURE_SUBSCRIPTION_ID and ZF_SAMPLE_AZURE_CLIENT_ID, so the deployment is skipped. See docs/bootstrap.md."
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+        else
+          # Some variables but not all is a mistake, such as a misspelt name, so fail rather than skip
+          echo "::error::The GitHub environment '$ENVIRONMENT_NAME' doesn't have these variables:$missing. See docs/bootstrap.md."
+          exit 1
+        fi
+
+    # Deploying an older commit would undo a newer one, so deploy only the head of 'main'. This runs in each
+    # attempt, after any approval, so a re-run or a late approval of an older release is skipped. When 'main'
+    # has moved on, the newer commit's build starts its own release.
+    - name: Check the commit is the head of 'main'
+      id: latest
+      if: steps.check.outputs.configured == 'true'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        COMMIT: ${{ inputs.commit }}
+      run: |
+        head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+        if [ "$head" = "$COMMIT" ]; then
+          echo "isLatest=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "::notice::The build is of $COMMIT, but 'main' is now at $head, so the deployment is skipped."
+          echo "isLatest=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - uses: actions/checkout@v7
+      if: steps.latest.outputs.isLatest == 'true'
+      with:
+        # A 'workflow_run' event checks out 'main' by default, which may have moved on since the build
+        ref: ${{ inputs.commit }}
+
+    - uses: actions/download-artifact@v8
+      if: steps.latest.outputs.isLatest == 'true'
+      with:
+        name: packages
+        path: _packages
+        run-id: ${{ inputs.buildRunId }}
+        github-token: ${{ github.token }}
+
+    # 'ensurePacCli' installs the Power Platform CLI as a .NET tool. Its version needs .NET 10.
+    - uses: actions/setup-dotnet@v6
+      if: steps.latest.outputs.isLatest == 'true'
+      with:
+        dotnet-version: '10.x'
+
+    # Install the modules, the extensions and 'pac' before signing in. The Azure PowerShell sign-in can only
+    # get new access tokens for a short time after it starts, so the deployment should start soon after it.
+    - name: Install the tools
+      if: steps.latest.outputs.isLatest == 'true'
+      shell: pwsh
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        ZF_SAMPLE_AZURE_TENANT_ID: ${{ vars.ZF_SAMPLE_AZURE_TENANT_ID }}
+        ZF_SAMPLE_AZURE_SUBSCRIPTION_ID: ${{ vars.ZF_SAMPLE_AZURE_SUBSCRIPTION_ID }}
+        ZF_DEPLOY_ENVIRONMENT_NAME: ${{ inputs.environment }}
+      run: ./deploy.ps1 setupModules,ensurePacCli
+
+    - uses: azure/login@v3
+      if: steps.latest.outputs.isLatest == 'true'
+      with:
+        client-id: ${{ vars.ZF_SAMPLE_AZURE_CLIENT_ID }}
+        tenant-id: ${{ vars.ZF_SAMPLE_AZURE_TENANT_ID }}
+        subscription-id: ${{ vars.ZF_SAMPLE_AZURE_SUBSCRIPTION_ID }}
+        enable-AzPSSession: true
+
+    # The deployment's 'connectAzure' task uses the sign-in from 'azure/login', and doesn't sign in itself.
+    # 'azure/powershell' runs the script with the runner's Azure PowerShell modules, which a plain 'pwsh'
+    # step can't find. When a task needs 'pac', 'connectPowerPlatform' signs it in with its
+    # 'GitHubFederated' mode, as the same application. 'deploy.ps1' reads the environment's name from
+    # ZF_DEPLOY_ENVIRONMENT_NAME.
+    - name: Run the deployment
+      if: steps.latest.outputs.isLatest == 'true'
+      uses: azure/powershell@v3
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        ZF_SAMPLE_AZURE_TENANT_ID: ${{ vars.ZF_SAMPLE_AZURE_TENANT_ID }}
+        ZF_SAMPLE_AZURE_SUBSCRIPTION_ID: ${{ vars.ZF_SAMPLE_AZURE_SUBSCRIPTION_ID }}
+        ZF_DEPLOY_PP_CLIENT_ID: ${{ vars.ZF_SAMPLE_AZURE_CLIENT_ID }}
+        ZF_DEPLOY_ENVIRONMENT_NAME: ${{ inputs.environment }}
+      with:
+        azPSVersion: latest
+        inlineScript: ./deploy.ps1
