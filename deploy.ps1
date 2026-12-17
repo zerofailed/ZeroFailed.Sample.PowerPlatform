@@ -20,8 +20,7 @@
 .PARAMETER PowerPlatformWhatIf
     Reports the changes that the deployment would make to the Power Platform environment, without making
     them, and lists them at the end of the run. (The parameter can't be called 'WhatIf', because InvokeBuild
-    reserves that name.) The ZF_DEPLOY_PP_WHAT_IF environment variable also turns it on. So far, the
-    extension has no tasks that change Power Platform, so the list is empty.
+    reserves that name.) The ZF_DEPLOY_PP_WHAT_IF environment variable also turns it on.
 .PARAMETER ZfModulePath
     The path to import the ZeroFailed module from, instead of installing it. This is useful when testing a local
     copy of ZeroFailed.

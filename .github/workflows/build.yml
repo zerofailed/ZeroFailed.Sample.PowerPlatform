@@ -10,11 +10,13 @@ on:
 
 # The build versions and packs the solutions, and uploads them as an artifact. It needs no tenant and no
 # secrets. There is no trigger for tags and no 'forcePublish' input, so the build action runs the
-# 'FullBuild' task, which doesn't publish. A release workflow, added later, will deploy the artifact.
+# 'FullBuild' task, which doesn't publish. After a successful build of 'main', from a push or a manual run,
+# the 'release' workflow deploys the artifact.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # Cancel a superseded pull request build, but build every commit on 'main'
+  # Cancel a superseded pull request build. On 'main', a build isn't cancelled once it starts, but while one
+  # runs, GitHub keeps only the newest waiting build, so a commit pushed in between may not be built.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

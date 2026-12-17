@@ -40,8 +40,8 @@
         "repository": "https://github.com/zerofailed/ZeroFailed.Deploy.PowerPlatform"
       },
       "requested": "main",
-      "resolved": "f6ed275d616e2f3d071333e57d3ae3a2e1232346",
-      "contentHash": "sha256:e5f042e2c63d6e18d5f5b90373b1a77ded91f0379135ff980e47093d896c0642",
+      "resolved": "e103b8ddcfe86156fb21259d6ca91dd44ad11f4d",
+      "contentHash": "sha256:236d34b1402dcd1adeaef0539662c86a19d1cafe1a51e5836b00dc5352a60ed3",
       "direct": true,
       "requiredBy": []
     },
